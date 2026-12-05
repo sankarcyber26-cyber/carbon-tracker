@@ -1,0 +1,182 @@
+name: Build app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: 8.11.1
+
+      - name: Create the Android project
+        run: |
+          P=android/app/src/main
+          mkdir -p $P/assets $P/java/com/carbontracker/app $P/res/drawable
+          cp app.html $P/assets/index.html
+
+          cat > android/settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = "CarbonTracker"
+          include ":app"
+          EOF
+
+          cat > android/build.gradle <<'EOF'
+          plugins { id "com.android.application" version "8.7.3" apply false }
+          EOF
+
+          cat > android/app/build.gradle <<'EOF'
+          plugins { id "com.android.application" }
+          android {
+              namespace "com.carbontracker.app"
+              compileSdk 34
+              defaultConfig {
+                  applicationId "com.carbontracker.app"
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+              }
+          }
+          EOF
+
+          cat > $P/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <application
+                  android:label="Carbon Tracker"
+                  android:icon="@drawable/ic_launcher"
+                  android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > $P/res/drawable/ic_launcher.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#0F6B5C" android:pathData="M0,0h108v108h-108z" />
+              <path android:strokeColor="#FFFFFF" android:strokeWidth="6" android:pathData="M42,40v-9a12,12 0 0 1 24,0v9" />
+              <path android:fillColor="#FFFFFF" android:pathData="M37,38h34a10,10 0 0 1 10,10v32a10,10 0 0 1 -10,10h-34a10,10 0 0 1 -10,-10v-32a10,10 0 0 1 10,-10z" />
+              <path android:fillColor="#0F6B5C" android:pathData="M54,50c8,8 12,14 12,19a12,12 0 0 1 -24,0c0,-5 4,-11 12,-19z" />
+          </vector>
+          EOF
+
+          cat > $P/java/com/carbontracker/app/MainActivity.java <<'EOF'
+          package com.carbontracker.app;
+
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.os.Bundle;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+
+          public class MainActivity extends Activity {
+              private WebView web;
+
+              @Override
+              protected void onCreate(Bundle state) {
+                  super.onCreate(state);
+                  web = new WebView(this);
+                  web.getSettings().setJavaScriptEnabled(true);
+                  web.getSettings().setDomStorageEnabled(true);
+                  web.setWebViewClient(new WebViewClient());
+                  web.setWebChromeClient(new WebChromeClient());
+                  web.addJavascriptInterface(new Object() {
+                      @JavascriptInterface
+                      public void shareCsv(String text) {
+                          Intent send = new Intent(Intent.ACTION_SEND);
+                          send.setType("text/plain");
+                          send.putExtra(Intent.EXTRA_TEXT, text);
+                          startActivity(Intent.createChooser(send, "Share log"));
+                      }
+                  }, "AndroidApp");
+                  setContentView(web);
+                  web.loadUrl("file:///android_asset/index.html");
+              }
+
+              @Override
+              public void onBackPressed() {
+                  if (web.canGoBack()) web.goBack();
+                  else super.onBackPressed();
+              }
+          }
+          EOF
+
+      - name: Build the APK
+        run: gradle -p android assembleDebug
+
+      - name: Make the download page
+        run: |
+          mkdir -p site
+          cp android/app/build/outputs/apk/debug/app-debug.apk site/CarbonTracker.apk
+          cp app.html site/web.html
+          cat > site/index.html <<'EOF'
+          <!doctype html>
+          <html lang="en">
+          <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>AI Carbon Footprint Tracker</title>
+          <style>
+          body{font-family:system-ui,sans-serif;background:#edf3f0;color:#10231f;margin:0;padding:40px 20px;text-align:center;line-height:1.6}
+          h1{font-size:1.6rem;line-height:1.2}
+          .btn{display:block;max-width:340px;margin:28px auto;padding:17px;background:#0f6b5c;color:#fff;border-radius:12px;text-decoration:none;font-weight:700;font-size:1.15rem}
+          ol{max-width:340px;margin:0 auto;text-align:left}
+          a{color:#0f6b5c}
+          </style>
+          </head>
+          <body>
+          <h1>AI Carbon Footprint Tracker</h1>
+          <p>Track it. Understand it. Shrink it.</p>
+          <a class="btn" href="CarbonTracker.apk" download>Download Android app</a>
+          <ol>
+          <li>Tap the button, then open the downloaded file.</li>
+          <li>If Android asks, allow installs from your browser.</li>
+          <li>Tap Install, then Open.</li>
+          </ol>
+          <p><a href="web.html">Or use it in the browser</a></p>
+          </body>
+          </html>
+          EOF
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

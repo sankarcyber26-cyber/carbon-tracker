@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>:root{color-scheme:light}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>AI Carbon Footprint Tracker</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600&family=Noto+Sans+Tamil:wght@400;600&display=swap">
+<style>
+/* Layout: header + 5 views (tabs on top, bottom bar on phones). "Today's carbon bag" is the one signature element. */
+:root{
+  --bg:#edf3f0;--surface:#ffffff;--soft:#e3eee9;--ink:#10231f;--muted:#556964;--line:#d3dfda;
+  --accent:#0f6b5c;--on-accent:#ffffff;--over:#c2393b;--over-soft:#fbe9e8;
+  --s-travel:#257de0;--s-electricity:#f47230;--s-food:#00b894;--s-fuel:#f2a600;--s-shopping:#ee7fac;
+  --k1:#84b9f3;--k2:#2370cd;--k3:#0e3d7e;
+  --f-d:"Bricolage Grotesque","Noto Sans Tamil",system-ui,sans-serif;
+  --f-b:"Inter","Noto Sans Tamil",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0d1412;--surface:#16201d;--soft:#1f2d29;--ink:#e7f1ed;--muted:#97aca5;--line:#2a3a35;
+  --accent:#55c7ad;--on-accent:#062119;--over:#ef7a7b;--over-soft:#3a2021;
+  --s-travel:#338ced;--s-electricity:#e76624;--s-food:#00a888;--s-fuel:#d28e05;--s-shopping:#e24d8b;
+  --k1:#9dc8f7;--k2:#338ced;--k3:#1757ac;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d1412;--surface:#16201d;--soft:#1f2d29;--ink:#e7f1ed;--muted:#97aca5;--line:#2a3a35;
+  --accent:#55c7ad;--on-accent:#062119;--over:#ef7a7b;--over-soft:#3a2021;
+  --s-travel:#338ced;--s-electricity:#e76624;--s-food:#00a888;--s-fuel:#d28e05;--s-shopping:#e24d8b;
+  --k1:#9dc8f7;--k2:#338ced;--k3:#1757ac;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--f-b)}
+.wrap{max-width:960px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--f-d);margin:0;text-wrap:balance;line-height:1.15}
+h1{font-size:1.7rem;font-weight:800;letter-spacing:-.01em}
+h2{font-size:1.2rem;font-weight:800}
+h3{font-size:1rem;font-weight:600}
+p{margin:0}
+.muted{color:var(--muted)}
+.small{font-size:.84rem}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:flex-end;justify-content:space-between;margin-bottom:16px}
+nav{display:flex;gap:4px;background:var(--soft);padding:4px;border-radius:12px;margin-bottom:16px}
+nav a{flex:1;text-align:center;padding:9px 4px;border-radius:9px;color:var(--muted);text-decoration:none;font-weight:600;font-size:.88rem;white-space:nowrap}
+nav a[aria-current="page"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+@media (max-width:600px){
+  nav{position:fixed;left:0;right:0;bottom:0;margin:0;border-radius:0;z-index:20;border-top:1px solid var(--line);padding:6px max(6px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px))}
+  nav a{font-size:.76rem;padding:9px 2px}
+  .wrap{padding-block:16px 96px}
+}
+.view{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+.card>h2,.card>h3{margin-bottom:10px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.stats{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:680px){.grid{grid-template-columns:1fr}}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.stat b{display:block;font:800 1.45rem/1.2 var(--f-d)}
+.stat span{font-size:.78rem;color:var(--muted);display:block}
+@media (max-width:420px){.stat{padding:10px 8px}.stat b{font-size:1.15rem}}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 14px;font-weight:600}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+button:disabled{opacity:.5;cursor:default}
+button.link{border:0;background:none;padding:2px 4px;color:var(--accent);text-decoration:underline}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input,select{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-width:0;max-width:100%}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:.8rem;font-weight:600;color:var(--muted)}
+label.f>input,label.f>select{color:var(--ink);font-weight:400;font-size:.95rem}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.banner{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;background:var(--soft);border:1px dashed var(--accent);border-radius:12px;padding:10px 14px;font-size:.86rem;margin-bottom:14px}
+.hero{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.hero svg{width:130px;height:150px;flex:none}
+.hero .txt{flex:1;min-width:200px;display:flex;flex-direction:column;gap:6px}
+.big{font:800 3.1rem/1 var(--f-d)}
+.big small{font-size:1rem;font-weight:600;color:var(--muted)}
+.pill{display:inline-block;align-self:flex-start;border-radius:99px;padding:3px 12px;font-size:.82rem;font-weight:600;background:var(--soft)}
+.pill.over{background:var(--over-soft);color:var(--over)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.8rem;color:var(--muted);margin-bottom:6px}
+.legend i,.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;flex:none}
+.chart{position:relative;width:100%}
+.chart svg{display:block;width:100%;overflow:visible}
+.chart text{fill:var(--muted);font:11px var(--f-b)}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:8px;padding:6px 10px;font-size:.78rem;white-space:pre;z-index:5}
+.bar-row{display:grid;grid-template-columns:104px minmax(0,1fr) 92px;gap:10px;align-items:center;font-size:.84rem;padding:4px 0}
+.bar-row .track{height:12px}
+.bar-row .track div{height:100%;border-radius:0 4px 4px 0;min-width:2px}
+.bar-row .v{text-align:right;font-variant-numeric:tabular-nums}
+ul.list{list-style:none;margin:0;padding:0}
+ul.list li{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+ul.list li:first-child{border-top:0}
+ul.list .n{flex:1;min-width:0;overflow-wrap:anywhere}
+ul.list .kg{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.badge{border:1px solid var(--line);border-radius:12px;padding:10px;font-size:.78rem;color:var(--muted)}
+.badge b{display:block;color:var(--ink);font-size:.86rem}
+.badge.on{background:var(--soft);border-color:var(--accent)}
+.badge em{font-style:normal;font-weight:600;color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border-radius:99px;padding:6px 13px;font-size:.84rem}
+.chips button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.formula{background:var(--soft);border-radius:12px;padding:12px;font-variant-numeric:tabular-nums;font-size:.9rem}
+.formula b{font:800 1.5rem var(--f-d);display:block}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:16px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
+.drop.over{border-color:var(--accent);background:var(--soft)}
+.drop img{max-height:220px;border-radius:10px}
+.found li input[type=number]{width:84px}
+.msg{max-width:88%;padding:10px 13px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--accent);color:var(--on-accent)}
+.msg.ai{align-self:flex-start;background:var(--soft)}
+#chat{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow-y:auto;margin:10px 0}
+#ask{display:flex;gap:8px;margin-top:10px}
+#ask input{flex:1}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.84rem;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600}
+details summary{cursor:pointer;font-size:.84rem;color:var(--muted);margin-top:8px}
+ol.steps{margin:0;padding-left:20px;display:grid;gap:8px}
+.days{display:flex;flex-wrap:wrap;gap:4px}
+.days span{width:22px;height:22px;border-radius:5px;display:block}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(80px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:.86rem;z-index:30;width:max-content;max-width:calc(100% - 32px)}
+@media (prefers-reduced-motion:no-preference){.bagfill{transition:y .6s ease,height .6s ease}}
+</style>
+
+<meta name="theme-color" content="#0f6b5c">
+<link rel="icon" type="image/png" sizes="192x192" href="data:image/png;base64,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">
+<link rel="apple-touch-icon" href="data:image/png;base64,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">
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div><h1>AI Carbon Footprint Tracker</h1><p class="muted">Track it. Understand it. Shrink it.</p></div>
+  <p class="small muted" id="storeNote">Connecting to your log…</p>
+</header>
+<nav aria-label="Sections">
+  <a href="#dashboard">Dashboard</a><a href="#add">Add</a><a href="#analytics">ML Analytics</a><a href="#coach">Coach</a><a href="#method">Method</a>
+</nav>
+<div class="banner" id="demoBanner" hidden><span><b>Demo data.</b> These are example numbers, not yours. Saving an activity switches to your own log.</span><button class="link" id="demoOff">Hide demo</button></div>
+
+<section class="view" id="v-dashboard">
+  <div class="card" id="emptyCard" hidden>
+    <h2>Your log is empty</h2>
+    <p class="muted" id="emptyText">Your daily CO₂, charts and badges will appear here.</p>
+    <div class="row" style="margin-top:12px"><a href="#add"><button class="primary" tabindex="-1">Add first activity</button></a><button id="demoOn">Show demo data</button></div>
+  </div>
+  <div id="dash" class="view" hidden>
+    <div class="card hero">
+      <svg viewBox="0 0 130 150" role="img" id="bag"></svg>
+      <div class="txt">
+        <h3>Today's carbon bag</h3>
+        <div class="big"><span id="todayKg">0</span> <small>kg CO₂</small></div>
+        <span class="pill" id="todayPill"></span>
+        <p class="small muted" id="todayEq"></p>
+        <div class="row"><label class="small muted" for="goal">Daily limit (kg)</label><input id="goal" type="number" min="1" max="100" step="0.5" style="width:90px"></div>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><span>Last 7 days</span><b id="stWeek">–</b><span id="stWeekD"></span></div>
+      <div class="stat"><span>Logging streak</span><b id="stStreak">–</b><span>days in a row</span></div>
+      <div class="stat"><span>Next 30 days</span><b id="stNext">–</b><span id="stNextD">ML forecast</span></div>
+    </div>
+    <div class="card">
+      <h2>Last 14 days</h2>
+      <div class="legend" id="legend"></div>
+      <div class="chart" id="c14"></div>
+      <details><summary>Show as table</summary><div class="scroll" id="t14"></div></details>
+    </div>
+    <div class="grid">
+      <div class="card"><h2>Where it comes from</h2><p class="small muted">Last 30 days</p><div id="cats"></div></div>
+      <div class="card"><h2>Your next easy win</h2><p id="winText"></p><div class="row" style="margin-top:12px"><a href="#coach"><button class="primary" tabindex="-1">Ask the coach</button></a></div></div>
+    </div>
+    <div class="card"><h2>Today's activities</h2><ul class="list" id="todayList"></ul></div>
+    <div class="card"><h2>Badges</h2><div class="badges" id="badges"></div></div>
+  </div>
+</section>
+
+<section class="view" id="v-add" hidden>
+  <div class="card">
+    <h2>Photo scan</h2>
+    <p class="small muted" style="margin-bottom:10px">Food plate, wasted food, electricity bill, fuel bill or new clothes. AI names what it sees, the calculator works out the CO₂. The photo is not saved in your log.</p>
+    <div class="drop" id="drop">
+      <img id="preview" alt="Selected photo" hidden>
+      <input type="file" id="photo" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+      <div class="row" style="justify-content:center" hidden><button id="pick">Choose photo</button><button class="primary" id="scan" disabled>Analyse photo</button><button id="stopScan" hidden>Stop</button></div>
+      <p class="small muted" id="scanMsg" role="status">Photo scan is available only in the Claude version of this app.</p>
+    </div>
+    <div id="foundBox" hidden><ul class="list found" id="found"></ul><div class="row"><button class="primary" id="addFound">Add selected to today</button><span class="small muted">Check the quantities first. Photo results are estimates.</span></div></div>
+  </div>
+  <div class="card">
+    <h2>Add an activity</h2>
+    <div class="chips" id="catChips" role="group" aria-label="Category"></div>
+    <form id="form" style="display:flex;flex-direction:column;gap:12px;margin-top:12px">
+      <div class="row" style="align-items:flex-end">
+        <label class="f" style="flex:2 1 200px">Activity<select id="act"></select></label>
+        <label class="f" style="flex:1 1 110px"><span id="qtyLbl">Quantity</span><input id="qty" type="number" min="0" max="10000" step="any" inputmode="decimal" required></label>
+        <label class="f" style="flex:1 1 130px">Date<input id="date" type="date" required></label>
+      </div>
+      <p class="small muted" id="catHint"></p>
+      <div class="formula" aria-live="polite"><span id="calcLine"></span><b id="calcKg"></b></div>
+      <button class="primary" type="submit">Save activity</button>
+    </form>
+  </div>
+</section>
+
+<section class="view" id="v-analytics" hidden>
+  <div class="grid">
+    <div class="card"><h3>Biggest cause</h3><p id="anCause"></p></div>
+    <div class="card"><h3>Weekend pattern</h3><p id="anWeekend"></p></div>
+  </div>
+  <div class="card">
+    <h2>Forecast with Linear Regression</h2>
+    <p id="anTrend" style="margin-bottom:8px"></p>
+    <div class="legend"><span><i style="background:var(--accent);border-radius:50%"></i>Logged day</span><span><i style="background:var(--ink);height:2px"></i>Trend line</span><span>Dashed = next 7 days</span></div>
+    <div class="chart" id="cReg"></div>
+    <p class="small muted" id="anFit"></p>
+  </div>
+  <div class="card">
+    <h2>Day types with K-Means</h2>
+    <p class="small muted" style="margin-bottom:10px">The model sorts your logged days into 3 groups with similar habits.</p>
+    <div id="clusters"></div>
+  </div>
+  <div class="row"><button id="csv" hidden>Download log as CSV</button></div>
+</section>
+
+<section class="view" id="v-coach" hidden>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h2>Smart coach</h2><label class="row small muted" hidden>Reply in <select id="lang"><option>Tanglish</option><option>English</option><option>Tamil</option><option>Hindi</option></select></label></div>
+    <p class="small muted" id="coachNote">Answers are built from your totals and ML results using fixed rules. This public version does not use generative AI.</p>
+    <div id="chat" aria-live="polite"></div>
+    <div class="chips" id="quick"><button type="button">How can I make my footprint smaller?</button><button type="button">Which habit matters most?</button><button type="button">Give me a 7-day plan</button></div>
+    <form id="ask"><input id="q" aria-label="Your question" placeholder="Ask about your footprint" maxlength="500"><button class="primary" id="send">Send</button><button type="button" id="stop" hidden>Stop</button></form>
+  </div>
+  <div class="card"><h3>Quick tips</h3><ul id="tips" style="margin:0;padding-left:18px"></ul></div>
+</section>
+
+<section class="view" id="v-method" hidden>
+  <div class="card"><h2>How it works</h2>
+    <ol class="steps">
+      <li><b>Collect.</b> You type an activity. Photo scan works in the claude.ai version.</li>
+      <li><b>Calculate.</b> Quantity × emission factor = kg of CO₂.</li>
+      <li><b>Analyse.</b> Linear Regression fits a trend to your last 30 days and forecasts ahead. Forecast days are kept within 50–150% of your average so a short trend does not run away. K-Means groups similar days.</li>
+      <li><b>Advise.</b> This public version turns those findings into tips using fixed rules. The Claude version uses generative AI to write them.</li>
+    </ol>
+  </div>
+  <div class="card"><h2>Emission factors</h2>
+    <p class="small muted" style="margin-bottom:8px">Rows marked “Approx.” are rounded estimates for learning. Check them against a published source before quoting them in a report.</p>
+    <div class="scroll"><table id="factors"></table></div>
+  </div>
+  <div class="card"><h2>Privacy and limits</h2><p class="small">Your log is saved only in this browser, on this device. All results are estimates, since real emissions vary by vehicle, region, recipe and brand.</p></div>
+  <div class="card"><h2>Presenting the project?</h2><p class="small" style="margin-bottom:10px">Switch to three weeks of example data to show the forecast and day groups. Your own log is not changed.</p><button id="demoView">Show demo data</button></div>
+</section>
+</div>
+<div id="toast" role="status" hidden></div>
+
+<script>
+"use strict";
+const CATS={travel:"Travel",electricity:"Electricity",food:"Food",fuel:"Fuel & cooking",shopping:"Shopping & waste"};
+const CK=Object.keys(CATS);
+const HINT={travel:"Auto and car values are for the whole vehicle. If you share a ride, divide the km by the number of people.",electricity:"Use units from your meter or bill, or appliance hours. Don't log both for the same use.",food:"One meal means one plate for one person.",fuel:"If you already logged a trip in km, don't add its petrol again. For LPG, log your own share.",shopping:"Count new purchases. Second-hand items can be skipped."};
+const IG="India GHG Program, 2015 draft",CEA="CEA v21, FY 2024-25",AP="Approx.",EL="Approx. wattage × CEA grid factor";
+const A={};
+[["car_petrol","travel","Car, petrol","km",0.14,IG,10],["car_diesel","travel","Car, diesel","km",0.141,IG,10],["scooter","travel","Scooter (under 150 cc)","km",0.0387,IG,10],["bike","travel","Motorbike (under 135 cc)","km",0.0356,IG,10],["auto","travel","Auto-rickshaw, petrol","km",0.1135,IG,5],["bus","travel","City bus, per person","km",0.0152,IG,10],["train","travel","Train, per person","km",0.008,AP,20],["walk","travel","Walk or cycle","km",0,"No fuel burned",2],
+["units","electricity","Electricity units","unit (kWh)",0.71,CEA,3],["ac","electricity","AC, 1.5 ton","hour",0.85,EL,4],["fan","electricity","Ceiling fan","hour",0.053,EL,8],["light","electricity","LED bulb","hour",0.0064,EL,5],["tv","electricity","Television","hour",0.071,EL,2],["laptop","electricity","Laptop","hour",0.036,EL,4],["geyser","electricity","Water heater","hour",1.42,EL,0.5],
+["veg_meal","food","Vegetarian meal","meal",0.7,AP,1],["tiffin","food","Idli or dosa tiffin","plate",0.4,AP,1],["egg","food","Egg","egg",0.25,AP,1],["chicken_meal","food","Chicken meal or biryani","meal",1.8,AP,1],["fish_meal","food","Fish meal","meal",1.4,AP,1],["mutton_meal","food","Mutton meal","meal",4.5,AP,1],["milk","food","Milk, 250 ml","glass",0.6,AP,1],["tea","food","Tea or coffee with milk","cup",0.15,AP,1],["food_waste","food","Food wasted","kg",2.5,"Approx., based on FAO totals",0.2],
+["petrol","fuel","Petrol","litre",2.272,IG,1],["diesel","fuel","Diesel","litre",2.644,IG,1],["lpg","fuel","LPG cooking gas","kg",2.98,"Approx., IPCC defaults",0.2],["cng","fuel","CNG","kg",2.69,"Approx., IPCC defaults",1],
+["tshirt","shopping","Cotton T-shirt","item",6,AP,1],["shirt","shopping","Shirt or kurti","item",8,AP,1],["jeans","shopping","Jeans","pair",33.4,"Approx., Levi's life-cycle study",1],["shoes","shopping","Shoes","pair",14,AP,1],["phone","shopping","New smartphone","phone",60,AP,1],["bottle","shopping","Plastic bottle","bottle",0.08,AP,1],["bag","shopping","Plastic bag","bag",0.03,AP,5],["waste","shopping","Household waste to landfill","kg",0.5,AP,1]
+].forEach(([k,cat,label,unit,f,src,def])=>A[k]={cat,label,unit,f,src,def});
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const iso=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const today=()=>iso(new Date());
+const addDays=(s,n)=>{const[y,m,d]=s.split("-").map(Number);return iso(new Date(y,m-1,d+n))};
+const gap=(a,b)=>Math.round((new Date(b+"T12:00")-new Date(a+"T12:00"))/864e5);
+const nice=s=>new Date(s+"T12:00").toLocaleDateString("en-IN",{day:"numeric",month:"short"});
+const dow=s=>new Date(s+"T12:00").getDay();
+const fmt=v=>v>=100?String(Math.round(v)):v>0&&v<0.1?v.toFixed(2):v.toFixed(1);
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+const S={days:{},goal:6,lang:"Tanglish",demo:false,ready:false,mode:"loading"};
+const DEMO=makeDemo();
+function makeDemo(){
+  let seed=7;const r=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const out={},t=today();
+  const e=(key,qty)=>({id:uid(),key,cat:A[key].cat,label:A[key].label,unit:A[key].unit,qty,kg:+(qty*A[key].f).toFixed(3),src:"demo"});
+  for(let i=20;i>=0;i--){
+    const d=addDays(t,-i),w=dow(d),end=w===0||w===6,l=[];
+    if(end){l.push(r()<.55?e("car_petrol",18+Math.round(r()*22)):e("scooter",20+Math.round(r()*20)));l.push(e(r()<.2?"mutton_meal":"chicken_meal",1),e("veg_meal",1),e("units",+(4+r()*1.5).toFixed(1)),e("food_waste",+(.2+r()*.2).toFixed(2)));if(i===6||i===5&&w===6)l.push(e("tshirt",1))}
+    else{l.push(r()<.7?e("bus",18):e("scooter",14),e("veg_meal",2),e("tea",1+Math.round(r())),e("units",+(2.4+r()*1.6).toFixed(1)));if(r()<.25)l.push(e("chicken_meal",1));if(r()<.5)l.push(e("lpg",.15))}
+    out[d]=l;
+  }
+  return out;
+}
+const data=()=>S.demo?DEMO:S.days;
+const entries=d=>data()[d]||[];
+const total=d=>sum(entries(d).map(e=>e.kg));
+const logged=()=>Object.keys(data()).filter(d=>entries(d).length&&d<=today()).sort();
+const lastN=(n,end=today())=>Array.from({length:n},(_,i)=>addDays(end,i-n+1));
+function catTotals(dates){const o=Object.fromEntries(CK.map(c=>[c,0]));dates.forEach(d=>entries(d).forEach(e=>{if(e.cat in o)o[e.cat]+=e.kg}));return o}
+function topActs(dates){const m={};dates.forEach(d=>entries(d).forEach(e=>{m[e.label]=(m[e.label]||0)+e.kg}));return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,5)}
+
+/* ML: least-squares line over completed logged days in the last 30 days */
+function regression(){
+  const win=new Set(lastN(30)),all=logged().filter(d=>win.has(d));
+  const done=all.filter(d=>d<today());
+  if(done.length<5)return{need:5-done.length};
+  const x0=done[0],pts=done.map(d=>[gap(x0,d),total(d),d]),n=pts.length;
+  const mx=sum(pts.map(p=>p[0]))/n,my=sum(pts.map(p=>p[1]))/n;
+  const sxx=sum(pts.map(p=>(p[0]-mx)**2)),sxy=sum(pts.map(p=>(p[0]-mx)*(p[1]-my)));
+  const b=sxx?sxy/sxx:0,a=my-b*mx;
+  const ssT=sum(pts.map(p=>(p[1]-my)**2)),ssR=sum(pts.map(p=>(p[1]-a-b*p[0])**2));
+  const r2=ssT?Math.max(0,1-ssR/ssT):0;
+  const clamp=v=>Math.min(my*1.5,Math.max(my*.5,v));
+  const at=d=>a+b*gap(x0,d),pred=d=>clamp(at(d));
+  const next=Array.from({length:30},(_,i)=>pred(addDays(today(),i+1)));
+  return{a,b,r2,n,mean:my,pts,x0,at,pred,tomorrow:next[0],week:sum(next.slice(0,7)),month:sum(next)};
+}
+/* ML: K-Means (k = 3) on each day's kg per category */
+function kmeans(){
+  const ds=logged().slice(-60);
+  if(ds.length<6)return{need:6-ds.length};
+  const V=ds.map(d=>{const t=catTotals([d]);return CK.map(c=>t[c])});
+  const order=V.map((v,i)=>i).sort((i,j)=>sum(V[i])-sum(V[j]));
+  let C=[.1,.5,.9].map(q=>V[order[Math.floor(q*(V.length-1))]].slice()),lab=[];
+  const dist=(p,q)=>sum(p.map((v,i)=>(v-q[i])**2));
+  for(let it=0;it<50;it++){
+    const nl=V.map(v=>{const d=C.map(c=>dist(v,c));return d.indexOf(Math.min(...d))});
+    if(nl.join()===lab.join())break;lab=nl;
+    C=C.map((c,k)=>{const m=V.filter((_,i)=>lab[i]===k);return m.length?c.map((_,j)=>sum(m.map(v=>v[j]))/m.length):c});
+  }
+  const groups=C.map((c,k)=>{const idx=lab.map((l,i)=>l===k?i:-1).filter(i=>i>=0);return{c,days:idx.map(i=>ds[i]),avg:idx.length?sum(idx.map(i=>sum(V[i])))/idx.length:0}}).filter(g=>g.days.length).sort((a,b)=>a.avg-b.avg);
+  return{groups,ds};
+}
+function weekend(){
+  const ds=logged().filter(d=>d<today()).slice(-30);
+  const we=ds.filter(d=>dow(d)%6===0),wd=ds.filter(d=>dow(d)%6!==0);
+  if(!we.length||!wd.length)return null;
+  return{we:sum(we.map(total))/we.length,wd:sum(wd.map(total))/wd.length};
+}
+function biggest(){const t=catTotals(lastN(30)),all=sum(Object.values(t));if(!all)return null;const c=CK.reduce((a,b)=>t[b]>t[a]?b:a);return{c,kg:t[c],share:t[c]/all}}
+const TIPS={travel:["Take the bus or train on two days instead of a scooter or car.","Walk or cycle for trips under 2 km.","Combine errands into one trip."],electricity:["Set the AC to 26°C and use the fan with it.","Switch off fans, lights and chargers when you leave the room.","Keep water heater time short."],food:["Cook or take only what you can finish.","Swap one mutton or chicken meal a week for a dal or vegetable meal.","Store leftovers and eat them the next day."],fuel:["Cook with a lid on, and use a pressure cooker.","Switch off the engine at long signals.","Keep tyre pressure correct to save fuel."],shopping:["Wear and repair clothes longer before buying new ones.","Carry a cloth bag and a refill bottle.","Keep your phone for one more year."]};
+
+/* ---------- render ---------- */
+const legendHTML=CK.map(c=>`<span><i style="background:var(--s-${c})"></i>${CATS[c]}</span>`).join("");
+function render(){
+  const has=logged().length>0;
+  $("demoBanner").hidden=!S.demo;
+  $("emptyCard").hidden=has;$("dash").hidden=!has;
+  $("emptyText").textContent=S.ready?"Your daily CO₂, charts and badges will appear here. Add an activity, or look at the demo.":"Loading your log…";
+  $("storeNote").textContent=S.mode==="cloud"?"Saved to your private log":S.mode==="local"?(window.AndroidApp?"Saved on this phone":"Saved in this browser only"):S.mode==="memory"?"Not saved: this view has no storage":"Connecting to your log…";
+  if(has)renderDash();
+  renderAnalytics();renderTips();
+}
+function renderDash(){
+  const t=total(today()),g=S.goal,over=t>g,h=Math.min(1,t/g)*96;
+  $("todayKg").textContent=fmt(t);
+  $("todayPill").textContent=!entries(today()).length?"Nothing logged today yet":over?"▲ "+fmt(t-g)+" kg over your limit":"✓ "+fmt(g-t)+" kg left in today's limit";
+  $("todayPill").className="pill"+(over?" over":"");
+  $("todayEq").textContent=t>0?"About the same as "+fmt(t/A.car_petrol.f)+" km in a petrol car.":"";
+  const bag="M25 52 Q25 34 45 34 L85 34 Q105 34 105 52 L112 128 Q112 140 100 140 L30 140 Q18 140 18 128 Z";
+  const bg=$("bag");bg.setAttribute("aria-label",Math.round(t/g*100)+"% of daily limit used");
+  if(!bg.firstChild)bg.innerHTML=`<path d="M48 34 V24 Q48 10 65 10 Q82 10 82 24 V34" fill="none" stroke="var(--ink)" stroke-width="6"/><clipPath id="bc"><path d="${bag}"/></clipPath><path d="${bag}" fill="var(--soft)"/><rect class="bagfill" x="0" width="130" y="140" height="0" clip-path="url(#bc)"/><path d="${bag}" fill="none" stroke="var(--ink)" stroke-width="3"/><text x="65" y="94" text-anchor="middle" style="font:800 22px var(--f-d);fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:5px"></text>`;
+  const rc=bg.querySelector("rect");rc.setAttribute("y",140-h*1.1);rc.setAttribute("height",h*1.1);rc.setAttribute("fill",over?"var(--over)":"var(--accent)");
+  bg.querySelector("text").textContent=Math.round(t/g*100)+"%";
+  if(document.activeElement!==$("goal"))$("goal").value=g;
+
+  const wk=lastN(7),pv=lastN(7,addDays(today(),-7)),w=sum(wk.map(total)),p=sum(pv.map(total));
+  $("stWeek").textContent=fmt(w)+" kg";
+  const full=wk.filter(d=>entries(d).length).length>=5&&pv.filter(d=>entries(d).length).length>=5;
+  $("stWeekD").textContent=full&&p?(w<=p?"▼ ":"▲ ")+Math.abs(Math.round((w-p)/p*100))+"% vs week before":"total CO₂";
+  $("stStreak").textContent=streak();
+  const R=regression();
+  $("stNext").textContent=R.need?"–":fmt(R.month)+" kg";
+  $("stNextD").textContent=R.need?"log "+R.need+" more day"+(R.need>1?"s":""):"ML forecast";
+  draw14();
+  const ct=catTotals(lastN(30)),all=sum(Object.values(ct))||1,mx=Math.max(...Object.values(ct))||1;
+  $("cats").innerHTML=CK.slice().sort((a,b)=>ct[b]-ct[a]).map(c=>`<div class="bar-row"><span>${CATS[c].replace(" & waste","").replace(" & cooking","")}</span><div class="track"><div style="width:${ct[c]/mx*100}%;background:var(--s-${c})"></div></div><span class="v">${fmt(ct[c])} kg · ${Math.round(ct[c]/all*100)}%</span></div>`).join("");
+  const b=biggest();
+  $("winText").textContent=b?CATS[b.c]+" is your biggest source ("+Math.round(b.share*100)+"% of the last 30 days). "+TIPS[b.c][0]:"Log a few activities to get a suggestion.";
+  const list=entries(today());
+  $("todayList").innerHTML=list.length?list.map(e=>`<li><span class="dot" style="background:var(--s-${CK.includes(e.cat)?e.cat:"shopping"})"></span><span class="n">${esc(e.label)}<br><span class="small muted">${e.key==="other"?"AI estimate":esc(e.qty)+" "+esc(plural(e.qty,e.unit))}${e.src==="photo"?" · from photo":""}</span></span><span class="kg">${fmt(+e.kg)} kg</span>${S.demo?"":`<button class="link" data-del="${esc(e.id)}">Delete</button>`}</li>`).join(""):`<li class="muted">No activities today. <a href="#add" style="color:var(--accent)">Add one</a></li>`;
+  const L=logged(),flat=L.flatMap(entries),s=streak();
+  const B=[["First step","Log one activity",flat.length>0],["3-day streak","Log 3 days in a row",s>=3],["Week warrior","Log 7 days in a row",s>=7],["Light day","Finish a day within your limit",L.some(d=>d<today()&&total(d)<=g)],["Green rider","3 bus, train, walk or cycle trips",flat.filter(e=>["bus","train","walk"].includes(e.key)).length>=3],["Photo scout","Add one item from a photo",flat.some(e=>e.src==="photo")]];
+  $("badges").innerHTML=B.map(([n,d,on])=>`<div class="badge${on?" on":""}"><b>${n}</b>${d}<br>${on?"<em>✓ Earned</em>":"Locked"}</div>`).join("");
+}
+const plural=(q,u)=>+q===1||u==="km"||u==="kg"?u:u==="glass"?"glasses":u==="unit (kWh)"?"units (kWh)":u+"s";
+function streak(){let d=today(),n=0;if(!entries(d).length)d=addDays(d,-1);while(entries(d).length){n++;d=addDays(d,-1)}return n}
+function niceMax(v){const p=10**Math.floor(Math.log10(v||1));return[1,2,4,5,8,10].map(m=>m*p).find(m=>m>=v)}
+function frame(el,max,W,H){let s="";for(let i=0;i<=4;i++){const v=max*i/4,y=H-22-(H-32)*i/4;s+=`<line x1="30" x2="${W}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="24" y="${y+4}" text-anchor="end">${+v.toFixed(1)}</text>`}return s}
+function tipOn(el,texts){
+  el.querySelectorAll("[data-i]").forEach(r=>{
+    const show=()=>{let t=el.querySelector(".tip");if(!t){t=document.createElement("div");t.className="tip";el.appendChild(t)}t.textContent=texts[r.dataset.i];const x=+r.getAttribute("x");t.style.top="0";t.style.left=Math.max(0,Math.min(x,el.clientWidth-t.offsetWidth))+"px"};
+    r.addEventListener("pointerenter",show);r.addEventListener("click",show);r.addEventListener("focus",show);
+    r.addEventListener("pointerleave",()=>el.querySelector(".tip")?.remove());r.addEventListener("blur",()=>el.querySelector(".tip")?.remove());
+  });
+}
+function draw14(){
+  const el=$("c14"),W=el.clientWidth;if(!W)return;
+  const H=210,ds=lastN(14),g=S.goal,max=niceMax(Math.max(g,...ds.map(total))*1.08),sc=(H-32)/max,bw=(W-34)/14;
+  let s=frame(el,max,W,H),hits="";const texts=[];
+  ds.forEach((d,i)=>{
+    const t=catTotals([d]),x=34+i*bw+bw*.18,w=Math.min(34,bw*.64);let y=H-22;
+    const parts=CK.filter(c=>t[c]>0);
+    parts.forEach((c,j)=>{const h=t[c]*sc,top=y-h,gp=j?2:0,hh=Math.max(0,h-gp),r=j===parts.length-1?Math.min(4,hh,w/2):0;
+      s+=`<path fill="var(--s-${c})" d="M${x} ${top+hh}V${top+r}Q${x} ${top} ${x+r} ${top}H${x+w-r}Q${x+w} ${top} ${x+w} ${top+r}V${top+hh}Z"/>`;y=top});
+    if(i%(W<520?3:2)===1)s+=`<text x="${x+w/2}" y="${H-6}" text-anchor="middle">${nice(d)}</text>`;
+    texts.push(nice(d)+": "+(entries(d).length?fmt(total(d))+" kg":"not logged")+parts.map(c=>"\n"+CATS[c]+" "+fmt(t[c])).join(""));
+    hits+=`<rect data-i="${i}" tabindex="0" aria-label="${texts[i].replace(/\n/g,", ").replace(/&/g,"and")}" x="${34+i*bw}" y="0" width="${bw}" height="${H-22}" fill="transparent"/>`;
+  });
+  const gy=H-22-g*sc;
+  s+=`<line x1="30" x2="${W}" y1="${gy}" y2="${gy}" stroke="var(--ink)" stroke-dasharray="5 4"/><text x="${W}" y="${gy-5}" text-anchor="end" style="fill:var(--ink)">limit ${g} kg</text>`;
+  el.innerHTML=`<svg height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily CO₂ for the last 14 days">${s}${hits}</svg>`;
+  tipOn(el,texts);
+  $("legend").innerHTML=legendHTML;
+  $("t14").innerHTML="<table><tr><th>Day</th>"+CK.map(c=>`<th>${CATS[c]}</th>`).join("")+"<th>Total kg</th></tr>"+ds.slice().reverse().map(d=>{const t=catTotals([d]);return`<tr><td>${nice(d)}</td>${CK.map(c=>`<td>${fmt(t[c])}</td>`).join("")}<td><b>${fmt(total(d))}</b></td></tr>`}).join("")+"</table>";
+}
+function renderAnalytics(){
+  const b=biggest();
+  $("anCause").textContent=b?CATS[b.c]+" is the largest part of your bag: "+fmt(b.kg)+" kg, "+Math.round(b.share*100)+"% of the last 30 days.":"No data yet. Add activities first.";
+  const w=weekend();
+  if(!w)$("anWeekend").textContent="Needs at least one finished weekday and one weekend day.";
+  else{const p=w.wd?Math.round((w.we-w.wd)/w.wd*100):0;$("anWeekend").textContent="Weekend days average "+fmt(w.we)+" kg and weekdays "+fmt(w.wd)+" kg. "+(Math.abs(p)<10?"They are about the same.":"Your footprint "+(p>0?"rises ":"drops ")+Math.abs(p)+"% on weekends.")}
+  const R=regression(),el=$("cReg");
+  if(R.need){$("anTrend").textContent="Log "+R.need+" more finished day"+(R.need>1?"s":"")+" to train the forecast.";el.innerHTML="";$("anFit").textContent=""}
+  else{
+    $("anTrend").textContent="Tomorrow: about "+fmt(R.tomorrow)+" kg. Next 7 days: "+fmt(R.week)+" kg. Next 30 days: "+fmt(R.month)+" kg. "+(Math.abs(R.b)<.05?"Your trend is steady.":"Your trend is "+(R.b>0?"rising":"falling")+" by "+Math.abs(R.b).toFixed(2)+" kg per day.");
+    $("anFit").textContent="Trained on "+R.n+" days. R² = "+R.r2.toFixed(2)+(R.r2<.3?", so the line explains little of the day-to-day change. Treat the forecast as rough.":".");
+    const W=el.clientWidth;
+    if(W){
+      const H=200,end=addDays(today(),7),span=Math.max(1,gap(R.x0,end)),max=niceMax(Math.max(...R.pts.map(p=>p[1]),R.mean*1.5)*1.05);
+      const X=d=>36+gap(R.x0,d)/span*(W-44),Y=v=>H-22-Math.max(0,Math.min(max,v))*(H-32)/max;
+      let s=frame(el,max,W,H),hits="";const texts=[];
+      const seg=(from,to,fn,dash)=>{const p=[];for(let d=from;d<=to;d=addDays(d,1))p.push(X(d)+","+Y(fn(d)));return`<polyline fill="none" stroke="var(--ink)" stroke-width="2" ${dash?'stroke-dasharray="5 4"':""} points="${p.join(" ")}"/>`};
+      s+=seg(R.x0,today(),R.at)+seg(addDays(today(),1),end,R.pred,true);
+      R.pts.forEach(([,v,d],i)=>{s+=`<circle cx="${X(d)}" cy="${Y(v)}" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>`;texts.push(nice(d)+": "+fmt(v)+" kg");hits+=`<rect data-i="${i}" x="${X(d)-9}" y="${Y(v)-12}" width="18" height="24" fill="transparent"/>`});
+      s+=`<text x="36" y="${H-6}">${nice(R.x0)}</text><text x="${W}" y="${H-6}" text-anchor="end">${nice(end)}</text>`;
+      el.innerHTML=`<svg height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Regression trend of daily CO₂">${s}${hits}</svg>`;tipOn(el,texts);
+    }
+  }
+  const K=kmeans(),box=$("clusters");
+  if(K.need){box.innerHTML=`<p>Log ${K.need} more day${K.need>1?"s":""} to group them.</p>`;return}
+  const names=K.groups.length===3?["Light days","Medium days","Heavy days"]:K.groups.length===2?["Light days","Heavy days"]:["Similar days"];
+  const col=K.groups.length===2?[1,3]:[1,2,3];
+  const where={};K.groups.forEach((g,i)=>g.days.forEach(d=>where[d]=i));
+  box.innerHTML=`<div class="days" style="margin-bottom:10px">${K.ds.map(d=>`<span style="background:var(--k${col[where[d]]})" title="${nice(d)}: ${names[where[d]]}"></span>`).join("")}</div><p class="small muted" style="margin-bottom:6px">One square per logged day, oldest first.</p><ul class="list">${K.groups.map((g,i)=>{const top=CK[g.c.indexOf(Math.max(...g.c))];return`<li><span class="dot" style="background:var(--k${col[i]})"></span><span class="n"><b>${names[i]}</b><br><span class="small muted">${g.days.length} day${g.days.length>1?"s":""} · mostly ${CATS[top].toLowerCase()}</span></span><span class="kg">${fmt(g.avg)} kg avg</span></li>`}).join("")}</ul>`;
+}
+function renderTips(){const b=biggest();$("tips").innerHTML=(b?TIPS[b.c]:[TIPS.travel[0],TIPS.electricity[0],TIPS.food[0]]).map(t=>`<li>${t}</li>`).join("")}
+
+/* ---------- storage ---------- */
+let col=null,pending={},queue={},markReady;
+const readyP=new Promise(r=>markReady=r);
+const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
+function finishLoad(first){if(S.ready)return;S.ready=true;if(first&&!Object.values(S.days).some(a=>a.length))S.demo=S.auto=true;markReady()}
+function loadLocal(){try{const j=JSON.parse(localStorage.getItem("cft_v1")||"{}");S.days=j.days||{};S.goal=j.goal||6;S.lang=j.lang||"Tanglish";S.mode="local"}catch{S.mode="memory"}}
+function saveLocal(){try{localStorage.setItem("cft_v1",JSON.stringify({days:S.days,goal:S.goal,lang:S.lang}));S.mode="local"}catch{S.mode="memory"}}
+function goLocal(msg){col=null;S.mode="local";saveLocal();if(msg)toast(msg);render()}
+async function initStore(){
+  const[db,user]=await Promise.all([use("db"),use("user")]);
+  const id=user?await user.id().catch(()=>null):null;
+  if(!db||!id){loadLocal();finishLoad(true);$("lang").value=S.lang;render();return}
+  col=db.collection("data/users/"+id);S.mode="cloud";
+  const timer=setTimeout(()=>{$("storeNote").textContent="Your log can't be reached yet"},10000);
+  col.onSnapshot(snap=>{
+    const days={};
+    snap.docs.forEach(doc=>{const v=doc.data();if(doc.id==="settings"){if(v.goal>0)S.goal=v.goal;if(v.lang){S.lang=v.lang;$("lang").value=v.lang}}else if(doc.id.startsWith("d_")&&Array.isArray(v.entries))days[doc.id.slice(2)]=v.entries.filter(e=>e&&Number.isFinite(e.kg))});
+    Object.assign(days,pending);S.days=days;
+    if(snap.metadata.fromCache&&snap.empty)return;
+    clearTimeout(timer);finishLoad(true);
+    if(S.demo&&S.auto&&Object.values(S.days).some(a=>a.length))S.demo=false;
+    render();
+  },()=>{clearTimeout(timer);loadLocal();finishLoad(true);goLocal("Cloud log unavailable. Saving in this browser.")});
+}
+function write(docId,body){
+  queue[docId]=(queue[docId]||Promise.resolve()).then(()=>col&&(body?col.doc(docId).set(body):col.doc(docId).delete())).catch(e=>{goLocal(e?.code==="quota_exceeded"?"Cloud log is full. Saving in this browser.":"Couldn't save to cloud. Saving in this browser.")});
+  return queue[docId];
+}
+function saveDay(d){
+  const list=S.days[d]||[];
+  if(!col){saveLocal();return}
+  pending[d]=list;const p=write("d_"+d,list.length?{date:d,entries:list}:null);
+  p.then(()=>{if(queue["d_"+d]===p)delete pending[d]});
+}
+function saveSettings(){if(col)write("settings",{goal:S.goal,lang:S.lang});else saveLocal()}
+async function addEntries(list,d){
+  await readyP;
+  S.demo=false;S.days={...S.days,[d]:[...(S.days[d]||[]),...list]};saveDay(d);render();
+  toast("Saved "+fmt(sum(list.map(e=>e.kg)))+" kg CO₂ for "+(d===today()?"today":nice(d)));
+}
+let toastT;function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,3500)}
+
+/* ---------- manual entry ---------- */
+let cat="travel";
+function setCat(c){cat=c;[...$("catChips").children].forEach(b=>b.setAttribute("aria-pressed",b.dataset.c===c));$("act").innerHTML=Object.entries(A).filter(([,a])=>a.cat===c).map(([k,a])=>`<option value="${k}">${a.label}</option>`).join("");$("catHint").textContent=HINT[c];setAct()}
+function setAct(){const a=A[$("act").value];$("qty").value=a.def;$("qtyLbl").textContent="Quantity ("+a.unit+")";calc()}
+function calc(){const a=A[$("act").value],q=Math.max(0,+$("qty").value||0);$("calcLine").textContent=q+" "+a.unit+" × "+a.f+" kg per "+a.unit;$("calcKg").textContent="= "+fmt(q*a.f)+" kg CO₂"}
+const mk=(key,qty,src,label)=>({id:uid(),key,cat:A[key].cat,label:label||A[key].label,unit:A[key].unit,qty,kg:+(qty*A[key].f).toFixed(3),src});
+$("catChips").innerHTML=CK.map(c=>`<button type="button" data-c="${c}">${CATS[c]}</button>`).join("");
+$("catChips").onclick=e=>{const b=e.target.closest("button");if(b)setCat(b.dataset.c)};
+$("act").onchange=setAct;$("qty").oninput=calc;
+$("date").value=$("date").max=today();
+$("form").onsubmit=e=>{e.preventDefault();const q=+$("qty").value,d=$("date").value;if(!(q>0)||q>10000)return toast("Enter a quantity between 0 and 10000.");if(!d||d>today())return toast("Pick today or an earlier date.");addEntries([mk($("act").value,q,"manual")],d)};
+$("todayList").onclick=e=>{const b=e.target.closest("[data-del]");if(!b)return;if(b.dataset.sure){const d=today();S.days={...S.days,[d]:(S.days[d]||[]).filter(x=>x.id!==b.dataset.del)};saveDay(d);render()}else{b.dataset.sure=1;b.textContent="Tap to confirm"}};
+$("goal").onchange=()=>{const v=+$("goal").value;if(v>=1&&v<=100){S.goal=v;saveSettings();render()}else $("goal").value=S.goal};
+$("lang").onchange=()=>{S.lang=$("lang").value;saveSettings()};
+$("demoOff").onclick=()=>{S.demo=false;render()};
+$("demoOn").onclick=()=>{S.demo=true;S.auto=false;render()};
+$("demoView").onclick=()=>{S.demo=true;S.auto=false;location.hash="dashboard"};
+
+/* ---------- AI: photo scan and coach ---------- */
+let sample=null,file=null,found=[],scanCtl=null,chatCtl=null,turns=[];
+const ERR={rate_limited:"The AI usage limit is reached for now. Try again later.",not_granted:"AI permission was not allowed, so AI features are off. Reload to be asked again.",sampling_disabled:"AI isn't available for this account.",session_expired:"Please sign in again.",image_rejected:"That image couldn't be read. Try a JPG or PNG under 20 MB.",invalid_json:"The photo result came back unclear. Try again, or add it by hand.",refused:"The AI couldn't help with this one. Try a different photo or question.",cancelled:"Stopped."};
+const why=e=>ERR[e?.code]||"The AI didn't respond. Try again in a moment.";
+const dead=e=>["not_granted","sampling_disabled","not_declared","capability_disabled","capability_removed"].includes(e?.code);
+let canImg=false;
+async function initAI(){
+  sample=await use("sample");
+  if(sample){const lim=await sample.limits().catch(()=>null);canImg=!!lim?.images}
+  $("scanMsg").textContent=canImg?"Choose or drop a photo.":"Photo scan is available only in the Claude version of this app. Add activities by hand below.";
+  $("pick").disabled=!canImg;
+}
+function setFile(f){if(!f||!canImg)return;if(!/^image\/(jpeg|png|webp|gif)$/.test(f.type)){$("scanMsg").textContent="Use a JPG, PNG, WebP or GIF photo.";return}file=f;const p=$("preview");if(p.src)URL.revokeObjectURL(p.src);p.src=URL.createObjectURL(f);p.hidden=false;$("scan").disabled=false;$("foundBox").hidden=true;$("scanMsg").textContent="Ready. Tap Analyse photo."}
+$("pick").onclick=()=>$("photo").click();
+$("photo").onchange=e=>setFile(e.target.files[0]);
+["dragover","dragleave","drop"].forEach(n=>$("drop").addEventListener(n,e=>{e.preventDefault();$("drop").classList.toggle("over",n==="dragover");if(n==="drop")setFile(e.dataTransfer.files[0])}));
+$("stopScan").onclick=()=>scanCtl?.abort();
+$("scan").onclick=async()=>{
+  scanCtl=new AbortController();$("scan").disabled=true;$("stopScan").hidden=false;$("foundBox").hidden=true;$("scanMsg").textContent="Looking at your photo… this can take up to a minute.";
+  const keys=Object.entries(A).map(([k,a])=>k+": "+a.label+" (unit: "+a.unit+")").join("\n");
+  try{
+    const r=await sample.json(`You analyse one photo for a carbon footprint tracker used in India. The photo may show food, leftover or wasted food, an electricity bill, a fuel bill, a vehicle, clothes or other purchases.
+Map what you see to these activity keys:
+${keys}
+Rules: qty is in the key's unit. For an electricity bill use the units consumed with key "units". For a fuel bill use the litres. Food that is thrown away or left in a bin is "food_waste" in kg. A vehicle photo alone has no distance, so use qty 1 km and say so in the label. If something relevant fits no key, use key "other" with "category" (travel, electricity, food, fuel or shopping) and "est_kg" (kg CO2e). List only what is visible. If nothing is relevant, return an empty items list.
+Reply with only JSON like {"summary":"one short sentence","items":[{"key":"chicken_meal","qty":1,"label":"Chicken biryani plate","confidence":"high"}]}`,{images:file,signal:scanCtl.signal});
+    found=(Array.isArray(r?.items)?r.items:[]).slice(0,12).map(i=>{
+      const label=String(i?.label||"").slice(0,80),conf=["high","medium","low"].includes(i?.confidence)?i.confidence:"low";
+      if(Object.hasOwn(A,i?.key)){const q=+i.qty;return q>0&&q<=10000?{key:i.key,qty:q,label:label||A[i.key].label,conf}:null}
+      const kg=+i?.est_kg;return i?.key==="other"&&kg>0&&kg<=5000&&CK.includes(i.category)?{key:"other",cat:i.category,kg,label:label||"Other item",conf}:null}).filter(Boolean);
+    $("scanMsg").textContent=found.length?String(r.summary||"Here is what I found.").slice(0,200):"I couldn't find anything to count in this photo. Try a clearer one, or add it by hand.";
+    showFound();
+  }catch(e){$("scanMsg").textContent=why(e);if(dead(e)){canImg=false;$("pick").disabled=true}}
+  finally{$("stopScan").hidden=true;$("scan").disabled=!canImg}
+};
+const foundKg=f=>f.key==="other"?f.kg:f.qty*A[f.key].f;
+function showFound(){
+  $("foundBox").hidden=!found.length;
+  $("found").innerHTML=found.map((f,i)=>`<li><input type="checkbox" id="fc${i}" checked><label class="n" for="fc${i}">${esc(f.label)}<br><span class="small muted">${f.key==="other"?"AI estimate":esc(A[f.key].label)+" · "+esc(A[f.key].unit)} · ${f.conf} confidence</span></label>${f.key==="other"?"":`<input type="number" id="fq${i}" data-q="${i}" min="0" step="any" value="${f.qty}" aria-label="Quantity">`}<span class="kg" id="fk${i}">${fmt(foundKg(f))} kg</span></li>`).join("");
+}
+$("found").oninput=e=>{const i=e.target.dataset.q;if(i===undefined)return;found[i].qty=Math.min(10000,Math.max(0,+e.target.value||0));$("fk"+i).textContent=fmt(foundKg(found[i]))+" kg"};
+$("addFound").onclick=()=>{
+  const list=found.filter((f,i)=>$("fc"+i).checked&&foundKg(f)>=0&&(f.key==="other"||f.qty>0)).map(f=>f.key==="other"?{id:uid(),key:"other",cat:f.cat,label:f.label,unit:"item",qty:1,kg:+f.kg.toFixed(3),src:"photo"}:mk(f.key,f.qty,"photo",f.label));
+  if(!list.length)return toast("Select at least one item.");
+  found=[];$("foundBox").hidden=true;$("scanMsg").textContent="Added. Choose another photo any time.";addEntries(list,today());
+};
+function summary(){
+  const d30=lastN(30),R=regression(),w=weekend(),ct=catTotals(d30);
+  return JSON.stringify({is_demo_example_data:S.demo,today_kg:+fmt(total(today())),daily_limit_kg:S.goal,last_7_days_kg:+fmt(sum(lastN(7).map(total))),previous_7_days_kg:+fmt(sum(lastN(7,addDays(today(),-7)).map(total))),logged_days_in_last_30:d30.filter(d=>entries(d).length).length,last_30_days_kg_by_category:Object.fromEntries(CK.map(c=>[CATS[c],+fmt(ct[c])])),top_activities_kg:topActs(d30).map(([n,v])=>[n,+fmt(v)]),weekend_avg_kg:w?+fmt(w.we):null,weekday_avg_kg:w?+fmt(w.wd):null,forecast_next_30_days_kg:R.need?null:+fmt(R.month)});
+}
+const bubble=(cls,text)=>{const b=document.createElement("div");b.className="msg "+cls;b.textContent=text;$("chat").appendChild(b);$("chat").scrollTop=$("chat").scrollHeight;return b};
+function offlineAnswer(q){
+  const b=biggest();
+  if(!b)return"Add a few activities first, or open the demo data from the Method tab.";
+  const d30=lastN(30),ct=catTotals(d30),ranked=CK.filter(c=>ct[c]>0).sort((x,y)=>ct[y]-ct[x]),t=q.toLowerCase();
+  const note=S.demo?"\n\n(Based on example data.)":"";
+  if(/plan|7.?day/.test(t)){
+    const x=ranked[0],y=ranked[1]||ranked[0];
+    const list=[...new Set([TIPS[x][0],TIPS[y][0],TIPS[x][1],TIPS[y][1],TIPS[x][2],TIPS[y][2],"Compare this week with last week on the dashboard."])];
+    return"A plan focused on "+CATS[x]+(x!==y?" and "+CATS[y]:"")+":\n"+list.map((v,i)=>"Day "+(i+1)+": "+v).join("\n")+note;
+  }
+  if(/which|most|biggest|habit/.test(t)){
+    const w=weekend();
+    return CATS[b.c]+" matters most: "+fmt(b.kg)+" kg, "+Math.round(b.share*100)+"% of the last 30 days.\n\nTop activities:\n"+topActs(d30).slice(0,3).map(([n,v])=>"• "+n+": "+fmt(v)+" kg").join("\n")+(w?"\n\nWeekend days average "+fmt(w.we)+" kg and weekdays "+fmt(w.wd)+" kg.":"")+note;
+  }
+  if(/forecast|predict|next|month/.test(t)){
+    const R=regression();
+    return(R.need?"Log "+R.need+" more finished days to get a forecast.":"Linear Regression estimates about "+fmt(R.month)+" kg over the next 30 days. R² is "+R.r2.toFixed(2)+(R.r2<.3?", so treat it as rough.":"."))+note;
+  }
+  if(/small|reduce|less|save|cut|lower|tip/.test(t))
+    return"Start with "+CATS[b.c]+", your biggest source.\n"+TIPS[b.c].map(v=>"• "+v).join("\n")+"\n\nCutting it by one fifth would save about "+fmt(b.kg*.2)+" kg in 30 days."+note;
+  return"I can answer these: how to reduce your footprint, which habit matters most, a 7-day plan, and the forecast.";
+}
+function ask(q){
+  q=q.trim();if(!q)return;
+  bubble("me",q);bubble("ai",offlineAnswer(q));$("q").value="";
+}
+$("ask").onsubmit=e=>{e.preventDefault();ask($("q").value)};
+$("stop").onclick=()=>chatCtl?.abort();
+$("quick").onclick=e=>{const b=e.target.closest("button");if(b)ask(b.textContent)};
+
+/* ---------- export, method, routing ---------- */
+function initDownloads(){
+  $("csv").hidden=false;
+  if(window.AndroidApp)$("csv").textContent="Share log as CSV";
+  $("csv").onclick=()=>{
+    const L=logged();if(!L.length)return toast("Nothing to export yet.");
+    const q=v=>{let s=String(v);if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
+    const rows=[["date","category","activity","quantity","unit","kg_co2","source"],...L.flatMap(d=>entries(d).map(e=>[d,e.cat,e.label,e.qty,e.unit,e.kg,e.src]))];
+    if(window.AndroidApp){window.AndroidApp.shareCsv(rows.map(r=>r.map(q).join(",")).join("\n"));return}
+    const link=document.createElement("a");
+    link.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(q).join(",")).join("\n")],{type:"text/csv"}));
+    link.download=S.demo?"carbon-log-demo.csv":"carbon-log.csv";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  };
+}
+$("factors").innerHTML="<tr><th>Activity</th><th>kg CO₂</th><th>Per</th><th>Basis</th></tr>"+Object.values(A).map(a=>`<tr><td>${a.label}</td><td>${a.f}</td><td>${a.unit}</td><td>${a.src}</td></tr>`).join("");
+const VIEWS=["dashboard","add","analytics","coach","method"];
+function route(){
+  const h=location.hash.slice(1),v=VIEWS.includes(h)?h:"dashboard";
+  VIEWS.forEach(x=>$("v-"+x).hidden=x!==v);
+  document.querySelectorAll("nav a").forEach(a=>a.getAttribute("href")==="#"+v?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
+  render();window.scrollTo(0,0);
+}
+addEventListener("hashchange",route);
+let rz;addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(render,150)});
+setCat("travel");route();initStore();initAI();initDownloads();
+</script>
+</body>
+</html>
